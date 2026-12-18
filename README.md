@@ -4,7 +4,7 @@
 
 ## 下载安装
 
-安装包发布在本仓库的 **Releases** 页面，下载 `拾刻_Setup_v2.0.0.exe` 即可（约 88 MB，对方电脑**不需要装 Python**）。
+安装包发布在本仓库的 **Releases** 页面：**[下载 Shike_Setup_v2.0.0.exe](https://github.com/kejow071520-kk/shock-Momento/releases/download/v2.0.0/Shike_Setup_v2.0.0.exe)**（约 88 MB，对方电脑**不需要装 Python**）。
 
 - 双击安装，全中文向导，**不需要管理员权限**
 - 安装时可勾选「桌面图标」「开机自动启动」
