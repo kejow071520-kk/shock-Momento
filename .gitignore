@@ -1,0 +1,19 @@
+# Python caches
+__pycache__/
+*.py[cod]
+
+# Local build output and installers
+build/
+dist/
+installer_output/
+*.spec.bak
+
+# Runtime data (personal notes, settings and crash logs)
+data/
+*.log
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

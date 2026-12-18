@@ -1,0 +1,1759 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>拾刻 · 桌面定时备忘</title>
+  <script src="qrc:///qtwebchannel/qwebchannel.js"></script>
+  <style>
+    /* ============================================================
+       拾刻 2.0 桌面插件样式 — 青绿主色 × 点击荧光绿 × Q弹物理动效
+       纯离线原生 CSS，零外部依赖，透明圆角无边框窗体专用
+       ============================================================ */
+    :root {
+      --neon: #39FF14;
+      --neon-ink: #042F12;
+      --neon-glow: rgba(57, 255, 20, 0.72);
+      --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    body[data-theme="light"] {
+      --win-bg: rgba(248, 253, 252, 0.96);
+      --win-solid: #F8FDFC;
+      --win-border: rgba(13, 148, 136, 0.22);
+      --win-shadow: 0 18px 42px -10px rgba(7, 54, 52, 0.28), 0 4px 12px rgba(7, 54, 52, 0.10);
+
+      --card-bg: #FFFFFF;
+      --card-hover: #F4FFFD;
+      --card-border: rgba(13, 148, 136, 0.14);
+      --card-shadow: 0 4px 12px -2px rgba(10, 62, 60, 0.07);
+      --card-shadow-hover: 0 12px 24px -6px rgba(13, 148, 136, 0.20);
+
+      --subtle-bg: #EBF6F4;
+      --subtle-hover: #DCF0EC;
+      --inset-bg: #F1FAF8;
+
+      --ink-1: #0F2928;
+      --ink-2: #4A6B69;
+      --ink-3: #83A19E;
+
+      --accent: #0D9488;
+      --accent-2: #14B8A6;
+      --accent-deep: #0F766E;
+      --accent-soft: #E0FAF5;
+      --accent-border: rgba(13, 148, 136, 0.30);
+      --accent-glow: rgba(20, 184, 166, 0.36);
+
+      --alarm-bg: #E4FFF0;
+      --alarm-ink: #047857;
+      --alarm-border: rgba(16, 185, 129, 0.38);
+
+      --danger: #E11D48;
+      --danger-soft: #FFE4EC;
+    }
+
+    body[data-theme="dark"] {
+      --win-bg: rgba(15, 24, 26, 0.95);
+      --win-solid: #0F181A;
+      --win-border: rgba(45, 212, 191, 0.24);
+      --win-shadow: 0 22px 50px -8px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(45, 212, 191, 0.14);
+
+      --card-bg: #162427;
+      --card-hover: #1C2E32;
+      --card-border: rgba(45, 212, 191, 0.15);
+      --card-shadow: 0 6px 16px -4px rgba(0, 0, 0, 0.40);
+      --card-shadow-hover: 0 14px 28px -6px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(45, 212, 191, 0.32);
+
+      --subtle-bg: #1E3135;
+      --subtle-hover: #274045;
+      --inset-bg: #121E21;
+
+      --ink-1: #ECFEFB;
+      --ink-2: #94B8B4;
+      --ink-3: #5D807D;
+
+      --accent: #14B8A6;
+      --accent-2: #2DD4BF;
+      --accent-deep: #0D9488;
+      --accent-soft: rgba(20, 184, 166, 0.18);
+      --accent-border: rgba(45, 212, 191, 0.38);
+      --accent-glow: rgba(45, 212, 191, 0.38);
+
+      --alarm-bg: rgba(57, 255, 20, 0.13);
+      --alarm-ink: #6BFF4D;
+      --alarm-border: rgba(57, 255, 20, 0.36);
+
+      --danger: #FB7185;
+      --danger-soft: rgba(251, 113, 133, 0.16);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: transparent !important;
+      overflow: hidden;
+      font-family: "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", -apple-system, sans-serif;
+      color: var(--ink-1);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    input, textarea {
+      user-select: text;
+      font-family: inherit;
+    }
+
+    .mono {
+      font-family: "Cascadia Code", "JetBrains Mono", Consolas, monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .hidden { display: none !important; }
+
+    /* ============================================================
+       核心按钮交互：Q 弹回弹 + 点击瞬间变成超亮荧光绿！
+       ============================================================ */
+    .q-btn {
+      border: 1px solid transparent;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      font-family: inherit;
+      transition:
+        transform 0.36s var(--spring),
+        background 0.18s ease,
+        color 0.18s ease,
+        box-shadow 0.24s ease,
+        border-color 0.18s ease;
+      will-change: transform;
+    }
+
+    .q-btn:hover:not(:disabled) {
+      transform: translateY(-2px) scale(1.03);
+    }
+
+    .q-btn:active:not(:disabled),
+    .q-btn.neon-flash:not(:disabled) {
+      transform: translateY(1px) scale(0.92) !important;
+      background: var(--neon) !important;
+      background-image: none !important;
+      color: var(--neon-ink) !important;
+      border-color: var(--neon) !important;
+      box-shadow: 0 0 22px var(--neon-glow), inset 0 0 8px rgba(255, 255, 255, 0.65) !important;
+      transition-duration: 0.08s !important;
+    }
+
+    .q-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    /* ============================================================
+       Q 弹动画库
+       ============================================================ */
+    @keyframes jellyIn {
+      0% { opacity: 0; transform: scale(0.78) translateY(14px); }
+      55% { opacity: 1; transform: scale(1.04) translateY(-3px); }
+      80% { transform: scale(0.985) translateY(1px); }
+      100% { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    .anim-in { animation: jellyIn 0.46s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+
+    @keyframes jellyOut {
+      0% { opacity: 1; transform: scale(1); }
+      30% { opacity: 1; transform: scale(1.05) rotate(-1.4deg); }
+      100% { opacity: 0; transform: scale(0.65) translateY(10px) rotate(2deg); }
+    }
+    .anim-out { animation: jellyOut 0.28s ease-in forwards; pointer-events: none; }
+
+    @keyframes rejectShake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-8px) rotate(-1deg); }
+      40% { transform: translateX(7px) rotate(1deg); }
+      60% { transform: translateX(-5px); }
+      80% { transform: translateX(4px); }
+    }
+    .anim-reject { animation: rejectShake 0.42s ease; }
+
+    @keyframes beadPop {
+      0% { transform: scale(0.5); }
+      55% { transform: scale(1.38); }
+      100% { transform: scale(1); }
+    }
+    .bead-pop { animation: beadPop 0.44s var(--spring); }
+
+    @keyframes bellSwing {
+      0%, 100% { transform: rotate(0deg); }
+      20% { transform: rotate(22deg); }
+      40% { transform: rotate(-20deg); }
+      60% { transform: rotate(15deg); }
+      80% { transform: rotate(-12deg); }
+    }
+    .anim-bell { transform-origin: 50% 15%; animation: bellSwing 0.55s ease-in-out infinite; }
+
+    @keyframes pulseDot {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.45); opacity: 0.55; }
+    }
+    .anim-pulse { animation: pulseDot 1.6s ease-in-out infinite; }
+
+    /* 青绿立体图标 */
+    .shike-logo {
+      background: linear-gradient(145deg, #22D3BC 0%, #0D9488 55%, #0A6363 100%);
+      box-shadow:
+        inset 0 2px 3px rgba(255, 255, 255, 0.46),
+        inset 0 -3px 6px rgba(5, 58, 56, 0.35),
+        0 8px 18px -4px var(--accent-glow);
+      position: relative;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+
+    /* ============================================================
+       模式 A：桌面常驻悬浮小组件 (Widget Mode)
+       ============================================================ */
+    #widget-shell {
+      width: 100%;
+      height: 100%;
+      padding: 12px;
+      display: flex;
+    }
+
+    .widget-card {
+      position: relative;
+      flex: 1;
+      border-radius: 24px;
+      background: var(--win-bg);
+      border: 1.5px solid var(--win-border);
+      box-shadow: var(--win-shadow);
+      display: flex;
+      flex-direction: column;
+      padding: 15px 16px 13px;
+      overflow: hidden;
+      transition: border-color 0.25s ease, box-shadow 0.25s ease;
+    }
+    .widget-card.ringing {
+      border-color: var(--neon);
+      box-shadow: 0 0 28px var(--neon-glow), var(--win-shadow);
+    }
+
+    .widget-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      cursor: move;
+      padding-bottom: 11px;
+    }
+
+    .widget-brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .widget-logo {
+      width: 38px;
+      height: 38px;
+      border-radius: 13px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .widget-title-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .widget-title {
+      font-size: 14px;
+      font-weight: 800;
+      letter-spacing: -0.01em;
+    }
+    .widget-badge {
+      font-size: 11px;
+      font-weight: 800;
+      padding: 1px 7px;
+      border-radius: 8px;
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    .widget-beads {
+      display: flex;
+      align-items: center;
+      gap: 3px;
+      margin-top: 5px;
+    }
+    .widget-bead {
+      height: 5px;
+      border-radius: 99px;
+      transition: all 0.3s var(--spring);
+    }
+
+    .widget-quick-btn {
+      padding: 7px 11px;
+      border-radius: 12px;
+      font-size: 12px;
+      font-weight: 700;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      color: #FFFFFF;
+      box-shadow: 0 6px 14px -3px var(--accent-glow);
+    }
+
+    .widget-list {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      overflow: hidden;
+    }
+
+    .widget-item {
+      padding: 9px 11px;
+      border-radius: 14px;
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      transition: transform 0.28s var(--spring), border-color 0.2s ease;
+    }
+    .widget-item.has-alarm {
+      background: var(--accent-soft);
+      border-color: var(--accent-border);
+    }
+    .widget-item:hover {
+      transform: translateX(2px);
+      border-color: var(--accent);
+    }
+    .widget-item-text {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--ink-1);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .widget-item-sub {
+      font-size: 11px;
+      margin-top: 2px;
+      color: var(--ink-2);
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .widget-item.has-alarm .widget-item-sub {
+      color: var(--accent);
+      font-weight: 700;
+    }
+
+    .widget-footer {
+      margin-top: 10px;
+      padding-top: 9px;
+      border-top: 1px solid var(--card-border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--ink-2);
+    }
+
+    .widget-alarm-overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 20;
+      background: linear-gradient(145deg, rgba(10, 128, 118, 0.96), rgba(6, 78, 75, 0.98));
+      color: #FFFFFF;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      border-radius: 22px;
+    }
+
+    /* ============================================================
+       模式 B：完整展开主面板 (Expanded Main Mode)
+       ============================================================ */
+    #expanded-shell {
+      width: 100%;
+      height: 100%;
+      padding: 14px;
+      display: flex;
+    }
+
+    .app-window {
+      position: relative;
+      flex: 1;
+      border-radius: 26px;
+      background: var(--win-bg);
+      border: 1.5px solid var(--win-border);
+      box-shadow: var(--win-shadow);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      transition: border-color 0.25s ease, box-shadow 0.25s ease;
+    }
+    .app-window.ringing {
+      border-color: var(--neon);
+      box-shadow: 0 0 32px var(--neon-glow), var(--win-shadow);
+    }
+
+    /* 顶部响铃横幅 */
+    .alarm-banner {
+      padding: 12px 22px;
+      background: linear-gradient(90deg, #0D9488 0%, #10B981 60%, #22C55E 100%);
+      color: #FFFFFF;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-shrink: 0;
+    }
+    .alarm-banner-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+    .alarm-bell-box {
+      width: 36px;
+      height: 36px;
+      border-radius: 12px;
+      background: rgba(57, 255, 20, 0.25);
+      border: 1px solid rgba(57, 255, 20, 0.65);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    /* 顶栏（可拖拽移动窗口） */
+    .app-header {
+      padding: 16px 22px 14px;
+      border-bottom: 1px solid var(--card-border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      cursor: move;
+      flex-shrink: 0;
+    }
+
+    .header-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .header-logo {
+      width: 44px;
+      height: 44px;
+      border-radius: 15px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+    .header-title {
+      font-size: 18px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .header-tag {
+      font-size: 10.5px;
+      font-weight: 800;
+      padding: 2px 8px;
+      border-radius: 99px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      letter-spacing: 0.04em;
+    }
+    .header-sub {
+      font-size: 12px;
+      color: var(--ink-2);
+      margin-top: 2px;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      cursor: default;
+    }
+
+    .pill-btn {
+      height: 34px;
+      padding: 0 12px;
+      border-radius: 12px;
+      font-size: 12px;
+      font-weight: 700;
+      background: var(--subtle-bg);
+      color: var(--ink-2);
+      border-color: var(--card-border);
+    }
+    .pill-btn:hover:not(:disabled) {
+      background: var(--subtle-hover);
+      color: var(--ink-1);
+    }
+    .pill-btn.accent-tint {
+      background: var(--accent-soft);
+      color: var(--accent);
+      border-color: var(--accent-border);
+    }
+    .icon-btn {
+      width: 34px;
+      height: 34px;
+      padding: 0;
+      border-radius: 12px;
+      background: var(--subtle-bg);
+      color: var(--ink-2);
+    }
+    .icon-btn:hover:not(:disabled) {
+      background: var(--subtle-hover);
+      color: var(--ink-1);
+    }
+
+    /* 主内容滚动区 */
+    .app-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 18px 22px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .app-body::-webkit-scrollbar { width: 6px; }
+    .app-body::-webkit-scrollbar-thumb {
+      background: var(--accent-border);
+      border-radius: 99px;
+    }
+    .app-body::-webkit-scrollbar-track { background: transparent; }
+
+    /* 10 格容量条 */
+    .capacity-bar {
+      padding: 11px 16px;
+      border-radius: 16px;
+      background: var(--inset-bg);
+      border: 1px solid var(--card-border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .capacity-beads {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .cap-bead {
+      height: 12px;
+      border-radius: 99px;
+      transition: all 0.34s var(--spring);
+    }
+    .cap-bead.empty {
+      width: 12px;
+      background: var(--subtle-hover);
+    }
+    .cap-bead.filled {
+      width: 22px;
+      background: linear-gradient(90deg, var(--accent), var(--accent-2));
+      box-shadow: 0 2px 8px var(--accent-glow);
+    }
+    .cap-bead.full-glow {
+      width: 22px;
+      background: linear-gradient(90deg, #10B981, var(--neon));
+      box-shadow: 0 0 12px var(--neon-glow);
+    }
+
+    /* 输入框容器 */
+    .composer {
+      border-radius: 20px;
+      background: var(--card-bg);
+      border: 1.5px solid var(--card-border);
+      box-shadow: var(--card-shadow);
+      padding: 14px 16px;
+      transition: transform 0.32s var(--spring), border-color 0.22s ease, box-shadow 0.25s ease;
+    }
+    .composer:focus-within {
+      transform: translateY(-2px);
+      border-color: var(--accent);
+      box-shadow: 0 12px 28px -10px var(--accent-glow), 0 0 0 4px var(--accent-soft);
+    }
+
+    .full-alert {
+      margin-bottom: 10px;
+      padding: 9px 12px;
+      border-radius: 12px;
+      background: var(--accent-soft);
+      border: 1px solid var(--accent-border);
+      color: var(--accent);
+      font-size: 12px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .composer-top {
+      display: flex;
+      align-items: flex-start;
+      gap: 11px;
+    }
+    .composer-accent-bar {
+      width: 4px;
+      height: 22px;
+      margin-top: 3px;
+      border-radius: 99px;
+      background: linear-gradient(180deg, var(--accent), var(--neon));
+      flex-shrink: 0;
+    }
+    #note-input {
+      width: 100%;
+      border: none;
+      outline: none;
+      resize: none;
+      background: transparent;
+      color: var(--ink-1);
+      font-size: 14.5px;
+      line-height: 1.55;
+      min-height: 44px;
+    }
+    #note-input::placeholder { color: var(--ink-3); }
+
+    .composer-footer {
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px solid var(--card-border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .preset-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .preset-chip {
+      padding: 5px 10px;
+      border-radius: 99px;
+      font-size: 11.5px;
+      font-weight: 600;
+      background: var(--subtle-bg);
+      color: var(--ink-2);
+    }
+    .preset-chip.selected {
+      background: var(--accent-soft);
+      color: var(--accent);
+      border-color: var(--accent-border);
+    }
+    .time-inline-input {
+      border: none;
+      background: transparent;
+      color: inherit;
+      font-size: 11.5px;
+      outline: none;
+      width: 68px;
+      cursor: pointer;
+    }
+
+    .primary-submit-btn {
+      padding: 8px 16px;
+      border-radius: 14px;
+      font-size: 13px;
+      font-weight: 800;
+      color: #FFFFFF;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      box-shadow: 0 8px 18px -4px var(--accent-glow);
+    }
+
+    /* 筛选栏 */
+    .toolbar-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .filter-group { display: flex; gap: 6px; }
+    .filter-btn {
+      padding: 6px 12px;
+      border-radius: 11px;
+      font-size: 12px;
+      font-weight: 700;
+      background: var(--subtle-bg);
+      color: var(--ink-2);
+    }
+    .filter-btn.active {
+      background: var(--ink-1);
+      color: var(--win-solid);
+    }
+
+    /* 记录卡片 2 列网格 */
+    .notes-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .note-card {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      box-shadow: var(--card-shadow);
+      border-radius: 18px;
+      padding: 14px 15px 12px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 10px;
+      transition: transform 0.38s var(--spring), box-shadow 0.25s ease, border-color 0.22s ease, background 0.2s ease;
+    }
+    .note-card:hover {
+      transform: translateY(-3px) scale(1.012);
+      background: var(--card-hover);
+      border-color: var(--accent-border);
+      box-shadow: var(--card-shadow-hover);
+    }
+
+    .card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .slot-badge {
+      font-size: 11px;
+      font-weight: 800;
+      padding: 2px 7px;
+      border-radius: 7px;
+      background: var(--subtle-bg);
+      color: var(--ink-2);
+    }
+    .slot-badge.has-alarm {
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+    .alarm-chip {
+      padding: 2px 9px;
+      border-radius: 99px;
+      font-size: 11px;
+      font-weight: 700;
+      background: var(--alarm-bg);
+      color: var(--alarm-ink);
+      border-color: var(--alarm-border);
+      max-width: 170px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .card-ops {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .mini-op-btn {
+      width: 28px;
+      height: 28px;
+      border-radius: 9px;
+      background: var(--subtle-bg);
+      color: var(--ink-2);
+    }
+    .mini-op-btn.del:hover {
+      background: var(--danger-soft);
+      color: var(--danger);
+    }
+    .mini-op-btn.zap {
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    .card-body {
+      font-size: 14px;
+      font-weight: 600;
+      line-height: 1.55;
+      color: var(--ink-1);
+      word-break: break-word;
+      cursor: text;
+      min-height: 22px;
+    }
+
+    .card-bottom {
+      padding-top: 9px;
+      border-top: 1px solid var(--card-border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .card-alarm-btn {
+      padding: 4px 10px;
+      border-radius: 10px;
+      font-size: 11.5px;
+      font-weight: 700;
+      background: var(--subtle-bg);
+      color: var(--ink-2);
+    }
+    .card-alarm-btn:hover {
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    .empty-box {
+      grid-column: 1 / -1;
+      padding: 38px 16px;
+      border-radius: 18px;
+      border: 1.5px dashed var(--card-border);
+      text-align: center;
+      color: var(--ink-2);
+    }
+
+    /* 底栏 */
+    .app-footer {
+      padding: 10px 22px;
+      border-top: 1px solid var(--card-border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11.5px;
+      color: var(--ink-3);
+      flex-shrink: 0;
+    }
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 8px var(--accent-glow);
+      display: inline-block;
+    }
+
+    /* 弹窗 */
+    .modal-backdrop {
+      position: fixed;
+      inset: 14px;
+      border-radius: 24px;
+      z-index: 40;
+      background: rgba(5, 22, 22, 0.45);
+      backdrop-filter: blur(5px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .modal-card {
+      width: 100%;
+      max-width: 360px;
+      border-radius: 22px;
+      background: var(--win-solid);
+      border: 1.5px solid var(--win-border);
+      box-shadow: var(--win-shadow);
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .setting-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 14px;
+      border-radius: 14px;
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      cursor: pointer;
+    }
+    .setting-row input[type="checkbox"] {
+      width: 18px;
+      height: 18px;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+
+    /* Toast */
+    #toast-wrap {
+      position: fixed;
+      bottom: 26px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 60;
+      pointer-events: none;
+    }
+    .toast-pill {
+      padding: 8px 16px;
+      border-radius: 14px;
+      font-size: 12px;
+      font-weight: 800;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.28);
+      white-space: nowrap;
+    }
+  </style>
+</head>
+<body data-theme="light">
+
+  <!-- ============================================================
+       模式 A：桌面常驻悬浮小组件（双击展开主面板，拖动移位置）
+       ============================================================ -->
+  <div id="widget-shell" class="hidden">
+    <div id="widget-card" class="widget-card" ondblclick="openExpanded()">
+      <!-- 悬浮挂件顶部可拖拽区 -->
+      <div class="widget-header" onmousedown="handleDragStart(event)">
+        <div class="widget-brand">
+          <div class="shike-logo widget-logo">
+            <svg width="26" height="26" viewBox="0 0 36 36" fill="none">
+              <circle cx="18" cy="18" r="14" stroke="rgba(255,255,255,0.28)" stroke-width="2" stroke-dasharray="3 3.5"/>
+              <path d="M18 4 A14 14 0 0 1 32 18" stroke="#39FF14" stroke-width="2.5" stroke-linecap="round"/>
+              <text x="18" y="22.5" text-anchor="middle" fill="#FFFFFF" font-size="13.5" font-weight="900" font-family="Consolas, monospace">10</text>
+            </svg>
+          </div>
+          <div>
+            <div class="widget-title-row">
+              <span class="widget-title">拾刻</span>
+              <span id="w-ratio" class="widget-badge mono">0/10</span>
+            </div>
+            <div id="w-beads" class="widget-beads"></div>
+          </div>
+        </div>
+        <button class="q-btn widget-quick-btn" onmousedown="event.stopPropagation()" onclick="event.stopPropagation(); openExpanded()">
+          + 记一条
+        </button>
+      </div>
+
+      <!-- 挂件待办列表 -->
+      <div id="w-list" class="widget-list"></div>
+
+      <!-- 挂件底栏 -->
+      <div class="widget-footer">
+        <span style="display:flex;align-items:center;gap:6px;">
+          <span class="status-dot anim-pulse"></span>
+          <span>可拖拽 · 双击打开</span>
+        </span>
+        <button class="q-btn" style="padding:3px 8px;border-radius:8px;font-size:11px;font-weight:700;background:var(--accent-soft);color:var(--accent);"
+          onmousedown="event.stopPropagation()" onclick="event.stopPropagation(); triggerTestAlarm('')">
+          ⚡ 试震
+        </button>
+      </div>
+
+      <!-- 挂件响铃覆盖层 -->
+      <div id="w-alarm-overlay" class="widget-alarm-overlay hidden">
+        <div style="display:flex;align-items:center;gap:10px;">
+          <div class="alarm-bell-box">
+            <svg class="anim-bell" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#39FF14" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>
+            </svg>
+          </div>
+          <div>
+            <div style="font-size:11px;font-weight:800;color:#86FF6B;letter-spacing:0.04em;">到点震动提醒</div>
+            <div id="w-alarm-time" class="mono" style="font-size:12px;opacity:0.9;">--:--</div>
+          </div>
+        </div>
+        <div id="w-alarm-text" style="font-size:15px;font-weight:800;line-height:1.45;margin:10px 0;">提醒内容</div>
+        <div style="display:flex;gap:8px;">
+          <button class="q-btn" style="flex:1;padding:9px;border-radius:12px;font-size:12px;font-weight:700;background:rgba(255,255,255,0.18);color:#fff;"
+            onclick="event.stopPropagation(); snoozeActiveAlarm()">推迟 5 分</button>
+          <button class="q-btn" style="flex:1;padding:9px;border-radius:12px;font-size:12px;font-weight:800;background:#39FF14;color:#042F12;"
+            onclick="event.stopPropagation(); dismissActiveAlarm()">知道了 ✓</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============================================================
+       模式 B：完整记录主面板 (Expanded Main Window)
+       ============================================================ -->
+  <div id="expanded-shell">
+    <div id="app-window" class="app-window">
+
+      <!-- 响铃震动横幅 -->
+      <div id="alarm-banner" class="alarm-banner hidden">
+        <div class="alarm-banner-left">
+          <div class="alarm-bell-box">
+            <svg class="anim-bell" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#39FF14" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>
+            </svg>
+          </div>
+          <div style="min-width:0;">
+            <div style="font-size:11px;font-weight:800;opacity:0.92;display:flex;align-items:center;gap:6px;">
+              <span>到点提醒 · 窗口震动中</span>
+              <span id="alarm-banner-time" class="mono" style="background:rgba(0,0,0,0.22);padding:1px 6px;border-radius:6px;">--:--</span>
+            </div>
+            <div id="alarm-banner-text" style="font-size:14.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">提醒事项</div>
+          </div>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
+          <button class="q-btn" style="padding:7px 12px;border-radius:11px;font-size:12px;font-weight:700;background:rgba(255,255,255,0.2);color:#fff;" onclick="snoozeActiveAlarm()">推迟 5 分钟</button>
+          <button class="q-btn" style="padding:7px 14px;border-radius:11px;font-size:12px;font-weight:800;background:#39FF14;color:#042F12;" onclick="dismissActiveAlarm()">知道了 ✓</button>
+        </div>
+      </div>
+
+      <!-- 顶栏（按住空白处可拖动窗口） -->
+      <header class="app-header" onmousedown="handleDragStart(event)">
+        <div class="header-left">
+          <button class="q-btn shike-logo header-logo" onmousedown="event.stopPropagation()" onclick="boingEl(this)" title="拾刻 · 只记十条，件件算数">
+            <svg width="30" height="30" viewBox="0 0 36 36" fill="none">
+              <circle cx="18" cy="18" r="14" stroke="rgba(255,255,255,0.3)" stroke-width="2" stroke-dasharray="3 3.5"/>
+              <path d="M18 4 A14 14 0 0 1 32 18" stroke="#39FF14" stroke-width="2.6" stroke-linecap="round"/>
+              <text x="18" y="22.5" text-anchor="middle" fill="#FFFFFF" font-size="13.5" font-weight="900" font-family="Consolas, monospace">10</text>
+            </svg>
+          </button>
+          <div>
+            <div class="header-title">
+              <span>拾刻</span>
+              <span class="header-tag">SHIKE · 10</span>
+            </div>
+            <div class="header-sub">只记十条，件件算数 · <span id="today-str" class="mono">今天</span></div>
+          </div>
+        </div>
+
+        <div class="header-actions" onmousedown="event.stopPropagation()">
+          <button id="next-alarm-pill" class="q-btn pill-btn" onclick="focusNextAlarm()">
+            <span id="next-alarm-dot" class="status-dot" style="width:7px;height:7px;"></span>
+            <span id="next-alarm-text">暂无定时</span>
+          </button>
+
+          <button class="q-btn pill-btn accent-tint" onclick="triggerTestAlarm('')" title="立即体验窗口物理震动提醒">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+            <span>试震</span>
+          </button>
+
+          <button class="q-btn icon-btn" onclick="toggleTheme()" title="切换日间 / 夜间主题">
+            <svg id="icon-theme-moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+            <svg id="icon-theme-sun" class="hidden" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+          </button>
+
+          <button class="q-btn icon-btn" onclick="openSettings()" title="偏好设置（开机自启与置顶）">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+            </svg>
+          </button>
+
+          <button class="q-btn pill-btn" onclick="switchToWidget()" title="收起为桌面悬浮小组件">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+            <span>悬浮挂件</span>
+          </button>
+
+          <button class="q-btn icon-btn" onclick="hideToTray()" title="最小化到系统托盘">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          </button>
+        </div>
+      </header>
+
+      <!-- 主内容区 -->
+      <main class="app-body">
+        <!-- 10 格容量条 -->
+        <div class="capacity-bar">
+          <div style="display:flex;align-items:center;gap:12px;">
+            <span style="font-size:12px;font-weight:700;color:var(--ink-2);">十格容量</span>
+            <div id="cap-beads" class="capacity-beads"></div>
+          </div>
+          <div style="display:flex;align-items:center;gap:10px;font-size:12px;">
+            <span id="cap-remain" style="color:var(--ink-2);font-weight:600;">还可记 10 条</span>
+            <span style="width:1px;height:13px;background:var(--card-border);"></span>
+            <span id="cap-ratio" class="mono" style="font-weight:800;color:var(--accent);">00 / 10</span>
+          </div>
+        </div>
+
+        <!-- 输入区 -->
+        <div id="composer-box" class="composer" onclick="onComposerClick()">
+          <div id="full-alert" class="full-alert hidden">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+            <span>10 条位置已满！删掉任意一条旧记录后，就可以继续新增。</span>
+          </div>
+
+          <div class="composer-top">
+            <div class="composer-accent-bar"></div>
+            <textarea id="note-input" rows="2" maxlength="120" placeholder="写下一件值得记住的事…（按 Enter 立刻记下）"></textarea>
+          </div>
+
+          <div class="composer-footer">
+            <div class="preset-row">
+              <span style="font-size:11.5px;font-weight:700;color:var(--ink-2);display:inline-flex;align-items:center;gap:4px;">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2.3"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2"/></svg>
+                定时：
+              </span>
+              <button type="button" class="q-btn preset-chip selected" data-preset="none" onclick="selectPreset('none')">不定时</button>
+              <button type="button" class="q-btn preset-chip" data-preset="1" onclick="selectPreset('1')">1分后</button>
+              <button type="button" class="q-btn preset-chip" data-preset="15" onclick="selectPreset('15')">15分后</button>
+              <button type="button" class="q-btn preset-chip" data-preset="60" onclick="selectPreset('60')">1小时后</button>
+              <button type="button" class="q-btn preset-chip" data-preset="tonight" onclick="selectPreset('tonight')">今晚21:00</button>
+              <label class="q-btn preset-chip" data-preset="custom" style="padding:3px 9px;">
+                <span>自定义</span>
+                <input id="custom-time-input" type="time" class="time-inline-input mono" onchange="selectCustomTime(this.value)" />
+              </label>
+            </div>
+
+            <div style="display:flex;align-items:center;gap:10px;margin-left:auto;">
+              <span id="char-count" class="mono" style="font-size:11.5px;color:var(--ink-3);">0/120</span>
+              <button id="add-btn" class="q-btn primary-submit-btn" onclick="submitNote()">
+                <span>记下这条</span>
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 筛选栏 -->
+        <div class="toolbar-row">
+          <div class="filter-group">
+            <button id="filter-all" class="q-btn filter-btn active" onclick="setFilter('all')">
+              全部记录 <span id="cnt-all" class="mono" style="opacity:0.75;">0</span>
+            </button>
+            <button id="filter-alarm" class="q-btn filter-btn" onclick="setFilter('alarm')">
+              已设定时 <span id="cnt-alarm" class="mono" style="opacity:0.75;">0</span>
+            </button>
+          </div>
+          <span style="font-size:11.5px;color:var(--ink-3);">双击卡片修改文字 · 按钮点击享荧光绿反馈</span>
+        </div>
+
+        <!-- 卡片列表 -->
+        <div id="notes-grid" class="notes-grid"></div>
+      </main>
+
+      <!-- 底栏 -->
+      <footer class="app-footer">
+        <div style="display:flex;align-items:center;gap:8px;">
+          <span id="footer-autostart-dot" class="status-dot anim-pulse"></span>
+          <span id="footer-autostart-text" style="color:var(--ink-2);font-weight:600;">开机自动浮现</span>
+          <span>· 到点物理震动窗口</span>
+        </div>
+        <span>记性会走神，拾刻不会。</span>
+      </footer>
+    </div>
+  </div>
+
+  <!-- ============================================================
+       弹窗：偏好设置
+       ============================================================ -->
+  <div id="settings-modal" class="modal-backdrop hidden" onclick="if(event.target===this) closeSettings()">
+    <div class="modal-card anim-in">
+      <div style="display:flex;align-items:center;justify-content:space-between;">
+        <h3 style="font-size:15px;font-weight:800;">偏好设置</h3>
+        <button class="q-btn icon-btn" onclick="closeSettings()">✕</button>
+      </div>
+
+      <label class="setting-row">
+        <div>
+          <div style="font-size:13.5px;font-weight:700;">开机自动启动</div>
+          <div style="font-size:11.5px;color:var(--ink-2);margin-top:2px;">每次开电脑自动在桌面 Q 弹浮现</div>
+        </div>
+        <input id="set-autostart" type="checkbox" onchange="saveSetting('autostart', this.checked)" />
+      </label>
+
+      <label class="setting-row">
+        <div>
+          <div style="font-size:13.5px;font-weight:700;">窗口桌面悬浮置顶</div>
+          <div style="font-size:11.5px;color:var(--ink-2);margin-top:2px;">保持挂件始终在桌面显眼可见</div>
+        </div>
+        <input id="set-top" type="checkbox" onchange="saveSetting('alwaysOnTop', this.checked)" />
+      </label>
+
+      <label class="setting-row">
+        <div>
+          <div style="font-size:13.5px;font-weight:700;">到点提示音 + 窗口震动</div>
+          <div style="font-size:11.5px;color:var(--ink-2);margin-top:2px;">震动窗口的同时播放清脆三连铃声</div>
+        </div>
+        <input id="set-sound" type="checkbox" onchange="saveSetting('soundEnabled', this.checked)" />
+      </label>
+
+      <div style="display:flex;gap:8px;margin-top:4px;">
+        <button class="q-btn" style="flex:1;padding:10px;border-radius:13px;font-size:12.5px;font-weight:700;background:var(--danger-soft);color:var(--danger);" onclick="quitApp()">退出程序</button>
+        <button class="q-btn primary-submit-btn" style="flex:1.4;padding:10px;" onclick="closeSettings()">完成</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============================================================
+       弹窗：单条记录设置定时
+       ============================================================ -->
+  <div id="alarm-modal" class="modal-backdrop hidden" onclick="if(event.target===this) closeAlarmModal()">
+    <div class="modal-card anim-in" style="max-width:330px;">
+      <div style="display:flex;align-items:center;justify-content:space-between;">
+        <h3 style="font-size:14.5px;font-weight:800;">设置定时震动提醒</h3>
+        <button class="q-btn icon-btn" onclick="closeAlarmModal()">✕</button>
+      </div>
+      <div id="alarm-modal-preview" style="font-size:12px;color:var(--ink-2);background:var(--subtle-bg);padding:8px 11px;border-radius:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"></div>
+      <div class="grid-2">
+        <button class="q-btn pill-btn" onclick="applyCardAlarmMinutes(1)">1 分钟后</button>
+        <button class="q-btn pill-btn" onclick="applyCardAlarmMinutes(5)">5 分钟后</button>
+        <button class="q-btn pill-btn" onclick="applyCardAlarmMinutes(15)">15 分钟后</button>
+        <button class="q-btn pill-btn" onclick="applyCardAlarmMinutes(60)">1 小时后</button>
+      </div>
+      <div style="display:flex;gap:8px;">
+        <input id="card-time-input" type="time" class="mono" style="flex:1;padding:8px 10px;border-radius:12px;border:1px solid var(--card-border);background:var(--card-bg);color:var(--ink-1);font-size:13px;outline:none;" />
+        <button class="q-btn primary-submit-btn" style="padding:8px 14px;" onclick="applyCardCustomTime()">确定</button>
+      </div>
+      <button class="q-btn pill-btn" style="width:100%;" onclick="clearCardAlarm()">取消这条的定时</button>
+    </div>
+  </div>
+
+  <!-- Toast 提示 -->
+  <div id="toast-wrap"></div>
+
+  <script>
+    let bridge = null;
+    let maxNotes = 10;
+    let currentMode = "expanded";
+    let appState = {
+      notes: [],
+      settings: { theme: "light", alwaysOnTop: true, soundEnabled: true, autostart: false }
+    };
+
+    let selectedPreset = "none";
+    let customTimeVal = "";
+    let currentFilter = "all";
+    let editingAlarmId = null;
+    let activeAlarmNote = null;
+    let newlyAddedId = null;
+
+    // 全局点击任意 .q-btn 触发 340ms 荧光绿高亮反馈！
+    document.addEventListener("click", (e) => {
+      const btn = e.target.closest(".q-btn");
+      if (!btn || btn.disabled) return;
+      btn.classList.remove("neon-flash");
+      void btn.offsetWidth;
+      btn.classList.add("neon-flash");
+      setTimeout(() => btn.classList.remove("neon-flash"), 320);
+    }, true);
+
+    function initTodayLabel() {
+      const d = new Date();
+      const weeks = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
+      document.getElementById("today-str").textContent = `${d.getMonth() + 1}月${d.getDate()}日 ${weeks[d.getDay()]}`;
+    }
+
+    function computeFutureIso(minutes) {
+      const d = new Date(Date.now() + minutes * 60000);
+      return toLocalIso(d);
+    }
+
+    function computeTimeTodayOrTomorrowIso(hhmm) {
+      const [hh, mm] = hhmm.split(":").map(Number);
+      const now = new Date();
+      const target = new Date(now.getFullYear(), now.getMonth(), now.getDate(), hh, mm, 0, 0);
+      if (target.getTime() <= now.getTime() + 10000) {
+        target.setDate(target.getDate() + 1);
+      }
+      return toLocalIso(target);
+    }
+
+    function toLocalIso(d) {
+      const pad = (n) => String(n).padStart(2, "0");
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+    }
+
+    function showToast(msg, neon = false) {
+      const wrap = document.getElementById("toast-wrap");
+      const el = document.createElement("div");
+      el.className = "toast-pill anim-in";
+      el.style.background = neon ? "#39FF14" : "var(--ink-1)";
+      el.style.color = neon ? "#042F12" : "var(--win-solid)";
+      el.textContent = msg;
+      wrap.innerHTML = "";
+      wrap.appendChild(el);
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => {
+        el.style.opacity = "0";
+        el.style.transition = "opacity 0.25s ease";
+      }, 2100);
+    }
+
+    function escapeHtml(s) {
+      return String(s)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function handleDragStart(e) {
+      if (e.button !== 0) return;
+      if (bridge) bridge.startDrag();
+    }
+
+    function boingEl(el) {
+      el.classList.remove("anim-in");
+      void el.offsetWidth;
+      el.classList.add("anim-in");
+    }
+
+    function applyModeUI(mode) {
+      currentMode = mode;
+      document.getElementById("widget-shell").classList.toggle("hidden", mode !== "widget");
+      document.getElementById("expanded-shell").classList.toggle("hidden", mode !== "expanded");
+      renderAll();
+    }
+
+    function openExpanded() {
+      if (bridge) {
+        bridge.setMode("expanded");
+      } else {
+        applyModeUI("expanded");
+      }
+      setTimeout(() => {
+        const inp = document.getElementById("note-input");
+        if (inp && !inp.disabled) inp.focus();
+      }, 180);
+    }
+
+    function switchToWidget() {
+      closeSettings();
+      closeAlarmModal();
+      if (bridge) {
+        bridge.setMode("widget");
+      } else {
+        applyModeUI("widget");
+      }
+    }
+
+    function hideToTray() {
+      if (bridge) bridge.hideToTray();
+    }
+
+    function quitApp() {
+      if (bridge) bridge.quitApp();
+    }
+
+    function toggleTheme() {
+      const next = appState.settings.theme === "dark" ? "light" : "dark";
+      saveSetting("theme", next);
+      showToast(next === "dark" ? "已切换至墨玉深色" : "已切换至暖瓷青绿");
+    }
+
+    function saveSetting(key, val) {
+      appState.settings[key] = val;
+      applyThemeAndSettingsUI();
+      if (bridge) {
+        bridge.updateSettings(JSON.stringify({ [key]: val }));
+      }
+    }
+
+    function applyThemeAndSettingsUI() {
+      const s = appState.settings || {};
+      const isDark = s.theme === "dark";
+      document.body.setAttribute("data-theme", isDark ? "dark" : "light");
+      document.getElementById("icon-theme-moon").classList.toggle("hidden", isDark);
+      document.getElementById("icon-theme-sun").classList.toggle("hidden", !isDark);
+
+      document.getElementById("set-autostart").checked = Boolean(s.autostart);
+      document.getElementById("set-top").checked = Boolean(s.alwaysOnTop);
+      document.getElementById("set-sound").checked = Boolean(s.soundEnabled);
+
+      document.getElementById("footer-autostart-text").textContent = s.autostart
+        ? "开机自动浮现已开启"
+        : "开机自动浮现未开启";
+      document.getElementById("footer-autostart-dot").style.opacity = s.autostart ? "1" : "0.28";
+    }
+
+    function selectPreset(p) {
+      selectedPreset = p;
+      document.querySelectorAll(".preset-chip").forEach((el) => {
+        el.classList.toggle("selected", el.getAttribute("data-preset") === p);
+      });
+    }
+
+    function selectCustomTime(v) {
+      if (!v) return;
+      customTimeVal = v;
+      selectPreset("custom");
+    }
+
+    function setFilter(f) {
+      currentFilter = f;
+      renderAll();
+    }
+
+    function shakeComposer(msg) {
+      const box = document.getElementById("composer-box");
+      box.classList.remove("anim-reject");
+      void box.offsetWidth;
+      box.classList.add("anim-reject");
+      if (msg) showToast(msg, true);
+    }
+
+    function onComposerClick() {
+      if (appState.notes.length >= maxNotes) {
+        shakeComposer("已满 10 条！请先删掉一条旧记录才能新增");
+      }
+    }
+
+    function submitNote() {
+      const input = document.getElementById("note-input");
+      if (appState.notes.length >= maxNotes) {
+        shakeComposer("已满 10 条！请先删掉一条旧记录才能新增");
+        return;
+      }
+      const text = input.value.trim();
+      if (!text) {
+        shakeComposer("先写点什么再记下吧");
+        input.focus();
+        return;
+      }
+
+      let alarmIso = "";
+      if (selectedPreset === "1") alarmIso = computeFutureIso(1);
+      else if (selectedPreset === "15") alarmIso = computeFutureIso(15);
+      else if (selectedPreset === "60") alarmIso = computeFutureIso(60);
+      else if (selectedPreset === "tonight") alarmIso = computeTimeTodayOrTomorrowIso("21:00");
+      else if (selectedPreset === "custom" && customTimeVal) alarmIso = computeTimeTodayOrTomorrowIso(customTimeVal);
+
+      if (bridge) {
+        bridge.addNote(text, alarmIso, (resStr) => {
+          const res = JSON.parse(resStr);
+          if (!res.ok) {
+            shakeComposer("已满 10 条！请先删掉一条旧记录");
+            return;
+          }
+          newlyAddedId = res.note.id;
+          input.value = "";
+          document.getElementById("char-count").textContent = "0/120";
+          selectPreset("none");
+          if (currentFilter === "alarm" && !alarmIso) currentFilter = "all";
+          showToast(alarmIso ? "已记下，并设好震动提醒 ✓" : "已记下，件件算数 ✓");
+        });
+      }
+    }
+
+    function deleteNote(id) {
+      const el = document.querySelector(`[data-note-id="${id}"]`);
+      const exec = () => {
+        if (bridge) bridge.deleteNote(String(id));
+        if (activeAlarmNote && activeAlarmNote.id === id) dismissActiveAlarm();
+        showToast("已删除，已腾出 1 个位置");
+      };
+      if (el) {
+        el.classList.add("anim-out");
+        setTimeout(exec, 260);
+      } else {
+        exec();
+      }
+    }
+
+    function startInlineEdit(id, el) {
+      const note = appState.notes.find((n) => n.id === id);
+      if (!note) return;
+      const ta = document.createElement("textarea");
+      ta.value = note.text;
+      ta.rows = 2;
+      ta.maxLength = 120;
+      ta.style.cssText = "width:100%;resize:none;border-radius:10px;padding:6px 8px;font-size:13.5px;background:var(--inset-bg);color:var(--ink-1);border:1.5px solid var(--accent);outline:none;";
+      el.replaceWith(ta);
+      ta.focus();
+      ta.select();
+
+      const done = () => {
+        const v = ta.value.trim();
+        if (v && v !== note.text && bridge) {
+          bridge.updateNoteText(String(id), v);
+        } else {
+          renderAll();
+        }
+      };
+      ta.addEventListener("blur", done);
+      ta.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" && !e.shiftKey) {
+          e.preventDefault();
+          done();
+        } else if (e.key === "Escape") {
+          renderAll();
+        }
+      });
+    }
+
+    function openAlarmModal(id) {
+      const note = appState.notes.find((n) => n.id === id);
+      if (!note) return;
+      editingAlarmId = id;
+      document.getElementById("alarm-modal-preview").textContent = note.text;
+      const d = new Date(Date.now() + 15 * 60000);
+      document.getElementById("card-time-input").value =
+        `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+      document.getElementById("alarm-modal").classList.remove("hidden");
+    }
+
+    function closeAlarmModal() {
+      document.getElementById("alarm-modal").classList.add("hidden");
+      editingAlarmId = null;
+    }
+
+    function applyCardAlarmMinutes(mins) {
+      if (editingAlarmId == null || !bridge) return;
+      bridge.setNoteAlarm(String(editingAlarmId), computeFutureIso(mins));
+      closeAlarmModal();
+      showToast(`已设好 ${mins} 分钟后震动提醒 ✓`, true);
+    }
+
+    function applyCardCustomTime() {
+      const val = document.getElementById("card-time-input").value;
+      if (!val || editingAlarmId == null || !bridge) return;
+      bridge.setNoteAlarm(String(editingAlarmId), computeTimeTodayOrTomorrowIso(val));
+      closeAlarmModal();
+      showToast(`已设好 ${val} 震动提醒 ✓`, true);
+    }
+
+    function clearCardAlarm() {
+      if (editingAlarmId == null || !bridge) return;
+      bridge.setNoteAlarm(String(editingAlarmId), "");
+      closeAlarmModal();
+      showToast("已取消定时提醒");
+    }
+
+    function triggerTestAlarm(idStr) {
+      if (bridge) bridge.testAlarm(String(idStr || ""));
+    }
+
+    function showAlarmUI(note) {
+      activeAlarmNote = note;
+      const timeTxt = note.alarmDisplay || new Date().toTimeString().slice(0, 5);
+
+      document.getElementById("alarm-banner-text").textContent = note.text;
+      document.getElementById("alarm-banner-time").textContent = timeTxt;
+      document.getElementById("alarm-banner").classList.remove("hidden");
+      document.getElementById("app-window").classList.add("ringing");
+
+      document.getElementById("w-alarm-text").textContent = note.text;
+      document.getElementById("w-alarm-time").textContent = timeTxt;
+      document.getElementById("w-alarm-overlay").classList.remove("hidden");
+      document.getElementById("widget-card").classList.add("ringing");
+    }
+
+    function dismissActiveAlarm() {
+      activeAlarmNote = null;
+      document.getElementById("alarm-banner").classList.add("hidden");
+      document.getElementById("app-window").classList.remove("ringing");
+      document.getElementById("w-alarm-overlay").classList.add("hidden");
+      document.getElementById("widget-card").classList.remove("ringing");
+      if (bridge) bridge.dismissAlarm();
+      showToast("提醒已确认 ✓");
+    }
+
+    function snoozeActiveAlarm() {
+      const id = activeAlarmNote ? activeAlarmNote.id : 0;
+      dismissActiveAlarm();
+      if (id && bridge) {
+        bridge.snoozeNote(String(id), 5);
+      }
+      showToast("已推迟 5 分钟后再次震动提醒", true);
+    }
+
+    function focusNextAlarm() {
+      const next = appState.notes.find((n) => n.alarmIso && !n.fired);
+      if (!next) {
+        showToast("给任意记录点「定个时」即可开启震动提醒");
+        return;
+      }
+      currentFilter = "alarm";
+      renderAll();
+    }
+
+    function openSettings() {
+      applyThemeAndSettingsUI();
+      document.getElementById("settings-modal").classList.remove("hidden");
+    }
+    function closeSettings() {
+      document.getElementById("settings-modal").classList.add("hidden");
+    }
+
+    function renderAll() {
+      const notes = appState.notes || [];
+      const count = notes.length;
+      const remain = maxNotes - count;
+      const isFull = count >= maxNotes;
+      const activeAlarms = notes.filter((n) => n.alarmIso && !n.fired);
+
+      // 1. 10 格容量豆
+      document.getElementById("cap-beads").innerHTML = Array.from({ length: maxNotes }, (_, i) => {
+        const cls = i < count ? (isFull ? "cap-bead full-glow bead-pop" : "cap-bead filled bead-pop") : "cap-bead empty";
+        return `<span class="${cls}"></span>`;
+      }).join("");
+      document.getElementById("cap-ratio").textContent = `${String(count).padStart(2, "0")} / ${maxNotes}`;
+      document.getElementById("cap-remain").innerHTML = isFull
+        ? `<strong style="color:var(--accent);">已满 10 条 · 删 1 条可继续记</strong>`
+        : `还可记 <strong class="mono" style="color:var(--ink-1);">${remain}</strong> 条`;
+
+      // 2. 输入框状态
+      document.getElementById("full-alert").classList.toggle("hidden", !isFull);
+      const inp = document.getElementById("note-input");
+      inp.disabled = isFull;
+      inp.placeholder = isFull ? "10 条已满，请先删掉下方任意一条旧记录…" : "写下一件值得记住的事…（按 Enter 立刻记下）";
+      document.getElementById("add-btn").disabled = isFull;
+
+      // 3. 下一次响铃顶栏胶囊
+      const nextAlarm = [...activeAlarms].sort((a, b) => (a.alarmIso || "").localeCompare(b.alarmIso || ""))[0];
+      const nextPill = document.getElementById("next-alarm-pill");
+      const nextTxt = document.getElementById("next-alarm-text");
+      const nextDot = document.getElementById("next-alarm-dot");
+      if (nextAlarm) {
+        nextPill.classList.add("accent-tint");
+        nextDot.classList.add("anim-pulse");
+        nextDot.style.background = "#39FF14";
+        nextTxt.innerHTML = `<span class="mono">${escapeHtml(nextAlarm.alarmDisplay)}</span> 响铃`;
+      } else {
+        nextPill.classList.remove("accent-tint");
+        nextDot.classList.remove("anim-pulse");
+        nextDot.style.background = "var(--ink-3)";
+        nextTxt.textContent = "暂无定时";
+      }
+
+      // 4. 筛选计数
+      document.getElementById("cnt-all").textContent = count;
+      document.getElementById("cnt-alarm").textContent = activeAlarms.length;
+      document.getElementById("filter-all").classList.toggle("active", currentFilter === "all");
+      document.getElementById("filter-alarm").classList.toggle("active", currentFilter === "alarm");
+
+      // 5. 渲染卡片网格
+      const visible = currentFilter === "alarm" ? activeAlarms : notes;
+      const grid = document.getElementById("notes-grid");
+      if (visible.length === 0) {
+        grid.innerHTML = `
+          <div class="empty-box">
+            <div style="font-size:14px;font-weight:800;margin-bottom:4px;">${currentFilter === "alarm" ? "暂无待响铃的定时提醒" : "十个位置都空着"}</div>
+            <div style="font-size:12px;color:var(--ink-3);">${currentFilter === "alarm" ? "给任意记录点「定个时」，到点窗口就会自动震动" : "在上方写下第一件值得记住的事吧"}</div>
+          </div>
+        `;
+      } else {
+        grid.innerHTML = visible.map((note) => {
+          const idxStr = String(notes.indexOf(note) + 1).padStart(2, "0");
+          const hasAlarm = Boolean(note.alarmIso && !note.fired);
+          const isNew = note.id === newlyAddedId;
+          return `
+            <article data-note-id="${note.id}" class="note-card ${isNew ? "anim-in" : ""}">
+              <div class="card-top">
+                <div style="display:flex;align-items:center;gap:6px;min-width:0;">
+                  <span class="slot-badge mono ${hasAlarm ? "has-alarm" : ""}">${idxStr}</span>
+                  ${
+                    hasAlarm
+                      ? `<button class="q-btn alarm-chip mono" onclick="openAlarmModal(${note.id})" title="点击修改时间">🔔 ${escapeHtml(note.alarmDisplay)}</button>`
+                      : ""
+                  }
+                </div>
+                <div class="card-ops">
+                  ${
+                    hasAlarm
+                      ? `<button class="q-btn mini-op-btn zap" onclick="triggerTestAlarm(${note.id})" title="试震这条提醒">
+                          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+                        </button>`
+                      : ""
+                  }
+                  <button class="q-btn mini-op-btn del" onclick="deleteNote(${note.id})" title="删除这条（腾出 1 个位置）">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
+                  </button>
+                </div>
+              </div>
+              <div class="card-body" ondblclick="startInlineEdit(${note.id}, this)" title="双击修改内容">${escapeHtml(note.text)}</div>
+              <div class="card-bottom">
+                <button class="q-btn card-alarm-btn" onclick="openAlarmModal(${note.id})">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2"/></svg>
+                  <span>${hasAlarm ? "改时间" : "定个时"}</span>
+                </button>
+                <span class="mono" style="font-size:11px;color:var(--ink-3);">${escapeHtml(note.createdAt)} 记下</span>
+              </div>
+            </article>
+          `;
+        }).join("");
+      }
+
+      if (newlyAddedId) {
+        setTimeout(() => { newlyAddedId = null; }, 500);
+      }
+
+      // 6. 同步桌面悬浮挂件视图
+      document.getElementById("w-ratio").textContent = `${count}/${maxNotes}`;
+      document.getElementById("w-beads").innerHTML = Array.from({ length: maxNotes }, (_, i) => {
+        const active = i < count;
+        return `<span class="widget-bead" style="width:${active ? "11px" : "6px"};background:${active ? (isFull ? "#39FF14" : "var(--accent)") : "var(--subtle-hover)"};"></span>`;
+      }).join("");
+
+      const sortedWidget = [...notes].sort((a, b) => {
+        const aa = a.alarmIso && !a.fired ? 1 : 0;
+        const bb = b.alarmIso && !b.fired ? 1 : 0;
+        return bb - aa;
+      });
+      const top3 = sortedWidget.slice(0, 3);
+      const wList = document.getElementById("w-list");
+      if (top3.length === 0) {
+        wList.innerHTML = `<div style="flex:1;display:flex;align-items:center;justify-content:center;font-size:12px;color:var(--ink-3);border:1px dashed var(--card-border);border-radius:14px;">双击这里记下第一件事</div>`;
+      } else {
+        wList.innerHTML = top3.map((n, i) => {
+          const hasAlarm = Boolean(n.alarmIso && !n.fired);
+          return `
+            <div class="widget-item ${hasAlarm ? "has-alarm" : ""}">
+              <div style="min-width:0;flex:1;">
+                <div class="widget-item-text">${escapeHtml(n.text)}</div>
+                <div class="widget-item-sub mono">${hasAlarm ? `🔔 ${escapeHtml(n.alarmDisplay)}` : `${escapeHtml(n.createdAt)} 记下`}</div>
+              </div>
+              <span class="mono" style="font-size:11px;font-weight:800;color:var(--ink-3);">0${i + 1}</span>
+            </div>
+          `;
+        }).join("");
+      }
+    }
+
+    // 输入框绑定
+    const noteInputEl = document.getElementById("note-input");
+    noteInputEl.addEventListener("input", () => {
+      document.getElementById("char-count").textContent = `${noteInputEl.value.length}/120`;
+    });
+    noteInputEl.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && !e.shiftKey) {
+        e.preventDefault();
+        submitNote();
+      }
+    });
+
+    // 连接 PyQt6 QWebChannel
+    initTodayLabel();
+    if (typeof QWebChannel !== "undefined" && typeof qt !== "undefined") {
+      new QWebChannel(qt.webChannelTransport, (channel) => {
+        bridge = channel.objects.shikeBridge;
+
+        bridge.stateChanged.connect((jsonStr) => {
+          appState = JSON.parse(jsonStr);
+          applyThemeAndSettingsUI();
+          renderAll();
+        });
+
+        bridge.modeChanged.connect((m) => {
+          applyModeUI(m);
+        });
+
+        bridge.alarmTriggered.connect((noteStr) => {
+          showAlarmUI(JSON.parse(noteStr));
+        });
+
+        bridge.getInitialPayload((payloadStr) => {
+          const p = JSON.parse(payloadStr);
+          appState = p.state;
+          maxNotes = p.maxNotes || 10;
+          applyThemeAndSettingsUI();
+          applyModeUI(p.mode || "expanded");
+        });
+      });
+    } else {
+      applyModeUI("expanded");
+    }
+  </script>
+</body>
+</html>
